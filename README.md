@@ -6,6 +6,6 @@
 
 Site statique, sans étape de build / Static site, no build step.
 
-- Classiques intégrés / Built-in classics: Offenbach, Grieg, Strauss. Domaine public, joués par le code / public domain, played by the code.
+- Morceaux fournis / Tracks provided (`sons/`): extraits de / excerpts from [Everything is Free](https://github.com/ichbinsoftware/everythingisfree) par / by Software-Entwicklungskit, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 - Bibliothèques / Libraries: [PeerJS](https://github.com/peers/peerjs) (MIT), [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).
 - Ne pas ajouter de musique protégée à ce dépôt / Do not add copyrighted music to this repository.
