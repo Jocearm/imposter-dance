@@ -65,7 +65,7 @@ summary{min-height:44px;cursor:pointer;font-weight:600}
 <svg class="scene" id="sj" viewBox="0 0 520 220" aria-hidden="true"></svg>
 <p id="aide"></p>
 <button id="role">Maintiens pour voir ton rôle</button>
-<button class="go" id="reveler" hidden data-en="Reveal now">Révéler maintenant</button>
+<button class="go" id="reveler" hidden></button>
 <button class="go" id="suivante" hidden data-en="Next round">Manche suivante</button>
 <button id="ausalon" hidden>Retour au salon</button>
 </section>
@@ -76,7 +76,7 @@ summary{min-height:44px;cursor:pointer;font-weight:600}
 <script src="peerjs.min.js"></script>
 <script src="qrcode.js"></script>
 <script>{
-const $=i=>document.getElementById(i),A='ABCDEFGHJKLMNPQRSTUVWXYZ',PREFIXE='imposteur-danse-v1-',BROKER={};
+const $=i=>document.getElementById(i),A='ABCDEFGHJKLMNPQRSTUVWXYZ',PREFIXE='imposteur-danse-v2-',BROKER={};
 const PREP=10e3,VOTE=35e3,REV=15e3,SR=24000,DUREE=182;
 // Durée d'une danse et d'une manche complète, en ms (réglable par l'hôte, de 15 s à 3 min)
 const danseDe=T=>T.danse||60e3,cycleDe=T=>PREP+danseDe(T)+VOTE+REV;
@@ -97,7 +97,7 @@ const souci=t=>alerte(kit&&tour?L('Réseau coupé. La partie continue quand mêm
 function voir(id){if(id!=='s-jeu')$(id==='s-accueil'?'place':'pmus').append($('musique'));for(const s of['s-accueil','s-salon','s-jeu'])$(s).hidden=s!==id;$('s-son').hidden=id==='s-accueil';if(id!=='s-jeu')document.body.className='';scrollTo(0,0)}
 
 /* ---------- Morceaux fournis : extraits chantés de l'album « Everything is Free » de Software-Entwicklungskit, CC0 ---------- */
-const FOURNIS=[[1,'Hydrogen',132],[2,'Lithium',124],[3,'Sodium',140],[4,'Potassium',90],[5,'Rubidium',132],[7,'Francium',128]].map(([n,nom,t])=>({id:'v'+n,nom:nom+' (Software-Entwicklungskit)',t,url:`sons/${n}.mp3`}));
+const FOURNIS=[[1,'Hydrogen',132,[132,-5.8,-15.9,1.19]],[2,'Lithium',124,[124,-4.4,-15.5,1.05]],[3,'Sodium',140,[140,-7,-17.2,0.83]],[4,'Potassium',90,[90,-3.6,-18.9,0.95]],[5,'Rubidium',132,[132,-2.6,-22.6,1.18]],[7,'Francium',128,[128,-4.4,-17,1.24]]].map(([n,nom,t,c])=>({c,id:'v'+n,nom:nom+' (Software-Entwicklungskit)',t,url:`sons/${n}.mp3`}));
 const fourni=id=>FOURNIS.find(p=>p.id===id);
 
 /* ---------- Compression ADPCM : 1 minute = 1 Mo environ ---------- */
@@ -105,12 +105,24 @@ const PAS=[7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,50,55,60,66,
 function delta(q,p){let d=p>>3;if(q&4)d+=p;if(q&2)d+=p>>1;if(q&1)d+=p>>2;return q&8?-d:d}
 const borne=(v,a,b)=>v<a?a:v>b?b:v;
 function coder(x){const o=new Uint8Array(Math.ceil(x.length/2));let v=0,i=0;for(let k=0;k<x.length;k++){const p=PAS[i];let e=Math.round(x[k]*32767)-v,q=0;if(e<0){q=8;e=-e}if(e>=p){q|=4;e-=p}if(e>=p>>1){q|=2;e-=p>>1}if(e>=p>>2)q|=1;v=borne(v+delta(q,p),-32768,32767);i=borne(i+IDX[q&7],0,88);o[k>>1]|=k&1?q<<4:q}return o}
-function decoder(o,n){const b=ctx.createBuffer(1,n,SR),x=b.getChannelData(0);let v=0,i=0;for(let k=0;k<n;k++){const q=k&1?o[k>>1]>>4:o[k>>1]&15;v=borne(v+delta(q,PAS[i]),-32768,32767);i=borne(i+IDX[q&7],0,88);x[k]=v/32768}return b}
+function decoder(o,n){const b=ctx.createBuffer(1,n,SR);deplier(o,b.getChannelData(0));return b}
+function deplier(o,x){const n=x.length;let v=0,i=0;for(let k=0;k<n;k++){const q=k&1?o[k>>1]>>4:o[k>>1]&15;v=borne(v+delta(q,PAS[i]),-32768,32767);i=borne(i+IDX[q&7],0,88);x[k]=v/32768}return x}
+
+/* ---------- Portrait d'un morceau : [tempo, basses en dB, aigus en dB, force des percussions] ---------- */
+function portrait(x){const H=240,n=Math.floor(Math.min(x.length,60*SR)/H),E=[[],[],[]],kb=1-Math.exp(-2*Math.PI*150/SR),kh=1-Math.exp(-2*Math.PI*2500/SR);let b=0,b2=0,m=0;const S=[1e-9,1e-9,1e-9];
+ for(let i=0;i<n;i++){const e=[1e-7,1e-7,1e-7];for(let j=i*H;j<(i+1)*H;j++){const v=x[j];b+=kb*(v-b);b2+=kb*(b-b2);m+=kh*(v-m);const h=v-m,c=m-b2;e[0]+=b2*b2;e[1]+=c*c;e[2]+=h*h}for(let c=0;c<3;c++){S[c]+=e[c];E[c].push(Math.log(e[c]+1e-4))}}
+ const f=new Float32Array(n);let moy=0;for(let i=2;i<n;i++){for(let c=0;c<3;c++)f[i]+=Math.max(0,E[c][i]-E[c][i-2]);moy+=f[i]/n}
+ for(let i=0;i<n;i++)f[i]-=moy;const ac=l=>{let q=0;for(let i=l;i<n;i++)q+=f[i]*f[i-l];return q/(n-l)},R=[];for(let l=0;l<=420&&l<n;l++)R[l]=ac(l);
+ let mieux=-1e9,T=120;for(let t=66;t<=180;t+=.5){const l=6000/t,v=k=>{const p=l*k,i=Math.floor(p),u=p-i;return(R[i]||0)*(1-u)+(R[i+1]||0)*u},q=(v(1)+v(2)+v(3)+v(4))*Math.exp(-.5*(Math.log2(t/120)/.9)**2);if(q>mieux){mieux=q;T=t}}
+ const tot=S[0]+S[1]+S[2],dB=v=>Math.round(100*Math.log10(v/tot))/10;return[T,dB(S[0]),dB(S[2]),Math.round(moy*100)/100]}
+const portraitDe=s=>portrait(deplier(s.octets,new Float32Array(Math.min(s.n,60*SR))));
 
 /* ---------- Bibliothèque de l'hôte ---------- */
 let biblio=[],base=null,occupe=false;
 const req=q=>new Promise((ok,ko)=>{q.onsuccess=()=>ok(q.result);q.onerror=()=>ko(q.error)});
-const pret=(async()=>{try{const q=indexedDB.open('imposteur-hote',1);q.onupgradeneeded=()=>q.result.createObjectStore('p',{keyPath:'id'});base=await req(q);for(const p of await req(base.transaction('p').objectStore('p').getAll())){if(!p.recu)biblio.push({id:p.id,nom:p.nom});sons.set(p.id,p.mp3?{mp3:p.mp3}:{n:p.n,octets:p.octets})}}catch{base=null}dessinerMusique()})();
+const pret=(async()=>{try{const q=indexedDB.open('imposteur-hote',1);q.onupgradeneeded=()=>q.result.createObjectStore('p',{keyPath:'id'});base=await req(q);for(const p of await req(base.transaction('p').objectStore('p').getAll())){if(!p.recu)biblio.push({id:p.id,nom:p.nom,c:p.c});sons.set(p.id,p.mp3?{mp3:p.mp3}:{n:p.n,octets:p.octets})}}catch{base=null}dessinerMusique();mesurer()})();
+// Morceaux importés avec une ancienne version : on fait leur portrait en arrière-plan
+async function mesurer(){for(const p of[...biblio])if(!p.c){await new Promise(ok=>setTimeout(ok,60));const s=sons.get(p.id);if(!s?.octets)continue;p.c=portraitDe(s);if(base)try{await ecrire(o=>o.put({...p,...s}))}catch{}}}
 const ecrire=f=>new Promise((ok,ko)=>{const t=base.transaction('p','readwrite');f(t.objectStore('p'));t.oncomplete=ok;t.onerror=t.onabort=()=>ko(t.error)});
 function empreinte(b){const d=new Uint8Array(b),s=Math.max(1,Math.floor(d.length/20000));let a=2166136261;for(let i=0;i<d.length;i+=s)a=Math.imul(a^d[i],16777619);return(a>>>0).toString(36)+d.length.toString(36)}
 async function extraire(buf){const a=await new OfflineAudioContext(1,1,SR).decodeAudioData(buf),d0=a.duration>=110?45*SR:0,n=Math.min(a.length-d0,DUREE*SR),x=new Float32Array(n),C=a.numberOfChannels;if(n<SR*5)throw 0;
@@ -119,8 +131,8 @@ async function extraire(buf){const a=await new OfflineAudioContext(1,1,SR).decod
 $('importer').onclick=()=>$('fichiers').click();
 $('fichiers').onchange=async e=>{const F=[...e.target.files],rates=[];e.target.value='';if(!F.length)return;await pret;occupe=true;$('importer').disabled=true;navigator.storage?.persist?.().catch(()=>{});
  for(const[i,f]of F.entries()){$('etat').textContent=L(`Préparation du morceau ${i+1} sur ${F.length}…`,`Preparing track ${i+1} of ${F.length}…`);
-  try{const b=await f.arrayBuffer(),id=empreinte(b);const deja=biblio.some(p=>p.id===id);if(deja&&sons.get(id)?.n>62*SR)continue;const s=await extraire(b),p={id,nom:f.name.replace(/\.[^.]+$/,'').replace(/_/g,' ').slice(0,80)};
-   sons.set(id,s);if(!deja)biblio.push(p);if(base)try{await ecrire(o=>o.put({...p,...s}))}catch{}diffuser()}catch{rates.push(f.name)}}
+  try{const b=await f.arrayBuffer(),id=empreinte(b);const deja=biblio.some(p=>p.id===id);if(deja&&sons.get(id)?.n>62*SR)continue;const s=await extraire(b),p={id,nom:f.name.replace(/\.[^.]+$/,'').replace(/_/g,' ').slice(0,80),c:portraitDe(s)};
+   sons.set(id,s);if(deja)Object.assign(biblio.find(q=>q.id===id),p);else biblio.push(p);if(base)try{await ecrire(o=>o.put({...p,...s}))}catch{}diffuser()}catch{rates.push(f.name)}}
  occupe=false;$('importer').disabled=false;diffuser();if(rates.length)$('etat').textContent+=L(' Illisible : ',' Unreadable: ')+rates.join(', ')+'.'};
 async function retirer(ids){biblio=biblio.filter(p=>!ids.includes(p.id));ids.forEach(i=>sons.delete(i));if(base)try{await ecrire(o=>ids.forEach(i=>o.delete(i)))}catch{}diffuser()}
 $('vider').onclick=()=>retirer(biblio.map(p=>p.id));
@@ -130,7 +142,7 @@ const gens=new Map(); // id -> {nom,c,ai:Map(id du morceau -> longueur reçue)}
 const enLigne=g=>g.moi||!!g.c?.open;
 function diffuser(){dessinerMusique();if(!hote)return;salon={joueurs:[...gens].map(([id,g])=>({id,nom:g.nom,la:enLigne(g),ai:toutes().filter(p=>possede(id,g,p.id)).length})),pistes:toutes().map(p=>({id:p.id,nom:p.nom,n:utile(p.id)}))};
  for(const g of gens.values())envoyer(g.c,{t:'salon',...salon});dessiner()}
-function accueillir(c){let id=null;c.on('data',m=>{try{
+function accueillir(c){let id=null;c.on('data',m=>{try{const q=gens.get(id);if(q)q.vu=Date.now();
   if(m.t==='ping')envoyer(c,{t:'pong',c:m.c,h:Date.now()});
   else if(m.t==='moi'){id=String(m.id).slice(0,40);if(id===moi)return;const g=gens.get(id)||{};g.nom=String(m.nom||L('Anonyme','Anonymous')).slice(0,20);g.ai=new Map((Array.isArray(m.ai)?m.ai:[]).map(x=>[String(x[0]),+x[1]||0]));if(g.c&&g.c!==c)g.c.close();g.c=c;gens.set(id,g);diffuser();if(tour)envoyer(c,{t:'tour',tour,kit})}
   else if(m.t==='veux'){const s=sons.get(m.id);if(s&&biblio.some(p=>p.id===m.id)){const n=utile(m.id);envoyer(c,{t:'son',id:m.id,n,octets:s.octets.slice(0,Math.ceil(n/2))})}}
@@ -141,27 +153,42 @@ function ouvrir(essai=0){hote=true;code=mem.get('hote',sessionStorage)||Array.fr
  p.on('open',()=>{mem.set('hote',code,sessionStorage);alerte('');gens.set(moi,{nom,moi:true,ai:new Map()});entrerSalon();diffuser();charger()});
  p.on('connection',accueillir);p.on('disconnected',()=>setTimeout(()=>{if(peer===p&&!p.destroyed)p.reconnect()},1500));
  p.on('error',e=>{if(peer!==p)return;if(e.type==='unavailable-id'){if(essai>5)sessionStorage.removeItem('imp-hote');setTimeout(()=>{if(peer===p)ouvrir(essai+1)},2000);alerte(L('Ouverture de la partie…','Opening the game…'))}else if(!p.open&&!p.disconnected)alerte(L('Connexion impossible. Vérifie ton accès à internet.','Cannot connect. Check your internet access.'))})}
-let sac=[];
-const fournis=()=>$('fournis').checked?FOURNIS.map(({id,nom})=>({id,nom})):[],toutes=()=>[...biblio,...fournis()];
+const fournis=()=>$('fournis').checked?FOURNIS.map(({id,nom,c})=>({id,nom,c})):[],toutes=()=>[...biblio,...fournis()];
 const danseChoisie=()=>+$('duree').value*1000,taille=s=>s?s.mp3?1e9:s.n:0;
 const utile=id=>fourni(id)?1:Math.min(sons.get(id)?.n||1,(danseChoisie()/1000+2)*SR); // échantillons nécessaires
 const possede=(id,g,p)=>(g.moi?taille(sons.get(p)):g.ai.get(p)||0)>=utile(p);
 // Morceaux jouables tout de suite : ceux que tous les téléphones connectés possèdent
-const possibles=()=>toutes().filter(p=>[...gens].every(([id,g])=>!enLigne(g)||possede(id,g,p.id))).map(p=>({id:p.id,nom:p.nom}));
+const possibles=()=>toutes().filter(p=>[...gens].every(([id,g])=>!enLigne(g)||possede(id,g,p.id))).map(p=>({id:p.id,nom:p.nom,c:p.c}));
 function hash(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>15;h=Math.imul(h,2246822507);h^=h>>>13;h=Math.imul(h,3266489909);return(h^h>>>16)>>>0}
-function autres(P,s){const a=P.filter(p=>p.id!==s.id),t=fourni(s.id)?.t,b=t?a.filter(p=>!fourni(p.id)||Math.abs(fourni(p.id).t-t)>=6):a;return b.length?b:a}
+// Écart entre deux morceaux. Le tempo compte double, et 70 ou 140 BPM se dansent pareil.
+function ecarts(P){const d=(a,b,i)=>{if(!a||!b)return 0;if(i)return Math.abs(a[i]-b[i]);const e=Math.abs(Math.log2(a[0]/b[0]))%1;return Math.min(e,1-e)},m=[0,1,2,3].map(i=>{let q=0;for(const a of P)for(const b of P)q+=d(a.c,b.c,i);return q/P.length**2||1});
+ return(a,b)=>[2,1,1,1].reduce((q,w,i)=>q+w*Math.min(3,d(a.c,b.c,i)/m[i]),0)}
+// Choisit la paire de la manche k : rien de la manche précédente, d'abord ce qui a le moins servi, et deux morceaux très différents
+function paire(P,ecart,H,k,g){const n=P.length,vu=p=>H.vu.get(p.id)??-1,h=(p,z)=>hash(g+k+z+p.id)/2**32;
+ let D=n>3?P.filter(p=>!H.avant.includes(p.id)):P;const S=(n===3?D.filter(p=>p.id!==H.avant[0]):n===2?D:D).map(p=>[vu(p),h(p,'s'),p]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,Math.max(1,Math.ceil(D.length/4)));
+ let top=null;for(const[,,s]of S){const X=D.filter(p=>p.id!==s.id),max=Math.max(...X.map(p=>ecart(s,p)),1e-9);for(const x of X){const q=ecart(s,x)/max+.35*Math.min(1,(k-vu(x))/n)+.15*h(x,'x')+.1*h(s,'y');if(!top||q>top[0])top=[q,s,x]}}
+ let[,a,b]=top;if(n>3&&hash(g+k+'sens')%2)[a,b]=[b,a];H.avant=[a.id,b.id];H.vu.set(a.id,k);H.vu.set(b.id,k);return[a,b]}
+let suite=null; // paires déjà calculées pour le kit en cours : tout le monde déroule la même suite
+function paireDe(K,k){if(suite?.g!==K.g)suite={g:K.g,L:[],e:ecarts(K.P),H:{avant:K.avant||[],vu:new Map()}};while(suite.L.length<=k)suite.L.push(paire(K.P,suite.e,suite.H,suite.L.length,K.g));return suite.L[k]}
 const manche=(debut,J,imp,s,x,prevenu,danse)=>({danse,debut,J,imp,s:s.id,x:x.id,ts:s.nom,tx:x.nom,prevenu,fini:false});
-function tourDe(K){const k=Math.max(0,Math.floor((now()-K.t0)/cycleDe(K))),n=K.P.length,o=K.P.map((p,i)=>[hash(K.g+Math.floor(k/n)+'o'+i),p]).sort((a,b)=>a[0]-b[0]),s=o[k%n][1],a=autres(K.P,s);
- return manche(K.t0+k*cycleDe(K),K.J,K.J[hash(K.g+k+'i')%K.J.length].id,s,a[hash(K.g+k+'x')%a.length],K.prevenu,danseDe(K))}
-function garder(){mem.set('kit2',JSON.stringify({kit,off}))}
-function lire(){try{const o=JSON.parse(mem.get('kit2'));return o?.kit?.P&&o.kit.J?.some(j=>j.id===moi)?o:null}catch{return null}}
+function tourDe(K){const k=Math.max(0,Math.floor((now()-K.t0)/cycleDe(K))),[s,x]=paireDe(K,k);
+ return manche(K.t0+k*cycleDe(K),K.J,K.J[hash(K.g+k+'i')%K.J.length].id,s,x,K.prevenu,danseDe(K))}
+function garder(){mem.set('kit3',JSON.stringify({kit,off}))}
+function lire(){try{const o=JSON.parse(mem.get('kit3'));return o?.kit?.P&&o.kit.J?.some(j=>j.id===moi)?o:null}catch{return null}}
+const libre={avant:[],vu:new Map(),k:0}; // mémoire des manches lancées à la main, et de la dernière jouée
 function lancer(){const J=[...gens].filter(([,g])=>enLigne(g)).map(([id,g])=>({id,nom:g.nom})),P=possibles(),prevenu=$('prevenu').checked;if(J.length<3||P.length<2)return;
- if($('auto').checked){kit={g:Math.random().toString(36).slice(2),t0:Date.now()+800,J,P,prevenu,code,danse:danseChoisie()};garder();tour=tourDe(kit)}
- else{kit=null;const pif=a=>a[Math.floor(Math.random()*a.length)];let libre=P.filter(p=>!sac.includes(p.id));if(!libre.length){sac=sac.slice(-1);libre=P.filter(p=>!sac.includes(p.id))}
-  const s=pif(libre);sac.push(s.id);tour=manche(Date.now()+800,J,pif(J).id,s,pif(autres(P,s)),prevenu,danseChoisie())}
+ if($('auto').checked){kit={g:Math.random().toString(36).slice(2),t0:Date.now()+800,J,P,prevenu,code,danse:danseChoisie(),avant:libre.avant,v:0};garder();tour=tourDe(kit)}
+ else{kit=null;const[s,x]=paire(P,ecarts(P),libre,++libre.k,Math.random()+'');tour=manche(Date.now()+800,J,J[Math.floor(Math.random()*J.length)].id,s,x,prevenu,danseChoisie())}
  for(const g of gens.values())envoyer(g.c,{t:'tour',tour,kit});jouer()}
-$('lancer').onclick=$('suivante').onclick=lancer;
-$('reveler').onclick=()=>{tour.fini=true;for(const g of gens.values())envoyer(g.c,{t:'tour',tour});jouer()};
+const diffuserTour=()=>{for(const g of gens.values())envoyer(g.c,{t:'tour',tour,kit});jouer()};
+// Avance le programme jusqu'au moment p de la manche en cours. Un joueur sans réseau ne le saurait pas : on prévient d'abord.
+let averti=0;
+function avancer(p){const perdus=tour.J.filter(j=>{const g=gens.get(j.id);return!g||!g.moi&&(!enLigne(g)||Date.now()-g.vu>9000)}).map(j=>j.nom);
+ if(perdus.length&&Date.now()-averti>8000){averti=Date.now();return alerte(L(`Sans réseau : ${perdus.join(', ')}. Si tu passes maintenant, ils seront décalés jusqu'à leur reconnexion. Appuie encore pour passer quand même.`,`Offline: ${perdus.join(', ')}. If you skip now, they will be out of step until they reconnect. Press again to skip anyway.`))}
+ averti=0;alerte('');const la=now()-tour.debut;if(p<=la)return;kit={...kit,t0:kit.t0-(p-la),v:(kit.v||0)+1};garder();tour=tourDe(kit);diffuserTour()}
+$('lancer').onclick=lancer;
+$('suivante').onclick=()=>kit?avancer(cycleDe(tour)-600):lancer();
+$('reveler').onclick=()=>{if(kit)return avancer(PREP+danseDe(tour)+VOTE);tour.fini=true;diffuserTour()};
 $('ausalon').onclick=()=>{couper();tour=kit=null;for(const g of gens.values())envoyer(g.c,{t:'tour',tour:null,kit:null});entrerSalon()};
 
 /* ---------- Joueur ---------- */
@@ -180,10 +207,10 @@ function rejoindre(){clearTimeout(relance);clearInterval(pouls);hote=false;peer?
    if(m.t==='pong'){const r=vu-m.c;if(r<=rtt){rtt=r;const o=m.h+r/2-vu;if(Math.abs(o-off)>15){off=o;if(kit){garder();const t=tourDe(kit);if(tour&&t.debut!==tour.debut){tour=t;jouer();return}}if(tour&&!tour.fini)programmer()}}}
    else if(m.t==='salon'){salon={joueurs:m.joueurs,pistes:m.pistes};if(demande&&!salon.pistes.some(p=>p.id===demande))demande=null;dessiner();reclamer()}
    else if(m.t==='son'){sons.set(m.id,{n:m.n,octets:new Uint8Array(m.octets)});demande=null;if(base)ecrire(o=>o.put({id:m.id,nom:'',recu:true,...sons.get(m.id)})).catch(()=>{});envoyer(c,{t:'ai',id:m.id,n:m.n});dessiner();reclamer()}
-   else if(m.t==='tour'){if(m.kit&&tour&&kit?.g===m.kit.g)return;kit=m.kit||null;tour=m.tour;if(kit){garder();tour=tourDe(kit)}if(tour)jouer();else{couper();entrerSalon()}}
+   else if(m.t==='tour'){if(m.kit&&tour&&kit?.g===m.kit.g&&(kit.v||0)===(m.kit.v||0))return;kit=m.kit||null;tour=m.tour;if(kit){garder();tour=tourDe(kit)}if(tour)jouer();else{couper();entrerSalon()}}
   }catch(e){console.error(e)}});
   c.on('close',()=>{if(peer===p){souci(L('Connexion perdue. Je me reconnecte…','Connection lost. Reconnecting…'));encore()}})});
- p.on('error',e=>{if(peer!==p)return;souci(e.type==='peer-unavailable'?L(`Partie ${code} introuvable. Vérifie le code ou demande à l'organisateur de rouvrir sa page.`,`Game ${code} not found. Check the code or ask the host to reopen their page.`):L('Connexion impossible pour le moment. Nouvel essai…','Cannot connect right now. Trying again…'));if(e.type==='peer-unavailable'&&$('s-salon').hidden&&$('s-jeu').hidden){clearTimeout(relance);p.destroy();$('rejoindre').disabled=false}else encore()})}
+ p.on('error',e=>{if(peer!==p)return;souci(e.type==='peer-unavailable'?L(`Partie ${code} introuvable. Vérifie le code, recharge la page, ou demande à l'organisateur de rouvrir la sienne.`,`Game ${code} not found. Check the code, reload the page, or ask the host to reopen theirs.`):L('Connexion impossible pour le moment. Nouvel essai…','Cannot connect right now. Trying again…'));if(e.type==='peer-unavailable'&&$('s-salon').hidden&&$('s-jeu').hidden){clearTimeout(relance);p.destroy();$('rejoindre').disabled=false}else encore()})}
 
 /* ---------- Salon ---------- */
 function entrerSalon(){clearInterval(minuteur);voir('s-salon');$('rejoindre').disabled=$('creer').disabled=false;for(const i of['invite','musique','lancement'])$(i).hidden=!hote;$('recu').hidden=hote;
@@ -208,14 +235,14 @@ async function programmer(){couper();const j=jeton,T=tour;if(!T||T.fini||!T.J.so
  const q=ctx.createBufferSource(),v=ctx.createGain();q.buffer=buf;q.loop=true;let long=buf.duration,deb=0;const f=fourni(i);if(f){const mes=240/f.t;deb=.1;long=Math.floor((buf.duration-.2)/mes)*mes;q.loopStart=deb;q.loopEnd=deb+long}q.connect(v).connect(ctx.destination);q.start(quand,((quand-t0)-deb)<0?quand-t0:deb+(quand-t0-deb)%long);
  v.gain.setValueAtTime(1,Math.max(quand,fin-.4));v.gain.linearRampToValueAtTime(0,fin);q.stop(fin);src=q}
 let mode='',tenu=false;
-function jouer(){mode='';lacher();$('jnom').textContent=nom;$('jcode').textContent=L('Partie ','Game ')+code;if($('s-jeu').hidden)voir('s-jeu');if(tour.fini)couper();else programmer();clearInterval(minuteur);minuteur=setInterval(tic,100);tic()}
+function jouer(){mode='';libre.avant=[tour.s,tour.x];lacher();$('jnom').textContent=nom;$('jcode').textContent=L('Partie ','Game ')+code;if($('s-jeu').hidden)voir('s-jeu');if(tour.fini)couper();else programmer();clearInterval(minuteur);minuteur=setInterval(tic,100);tic()}
 function tic(){const T=tour;if(!T)return;const D=danseDe(T);if(kit&&now()-T.debut>=cycleDe(T)){tour=tourDe(kit);return jouer()}const p=now()-T.debut,dedans=T.J.some(j=>j.id===moi);
  const m=T.fini||p>=PREP+D+VOTE?'rev':p<PREP?'prep':p<PREP+D?'danse':'vote',fin={prep:PREP,danse:PREP+D,vote:PREP+D+VOTE,rev:kit?cycleDe(T):0}[m];
  $('temps').textContent=fin?Math.ceil((fin-Math.max(0,p))/1000):'';if(tenu)montrer();
  if(m===mode)return;mode=m;document.body.className=m==='rev'?'rev':'';
  const qui=T.J.find(j=>j.id===T.imp)?.nom,t={prep:[L('Prêts à danser ?','Ready to dance?'),L('Regarde ton rôle en cachette, puis range ton écran.','Check your role in secret, then hide your screen.')],danse:[L('Dansez !','Dance!'),L('Observez les autres. L\'imposteur entend une autre musique.','Watch the others. The impostor hears different music.')],vote:[L('Qui est l\'imposteur ?','Who is the impostor?'),L('Débattez. À la fin du compte à rebours, tout le monde pointe quelqu\'un du doigt.','Discuss. When the countdown ends, everyone points at someone.')],rev:[L(`C'était ${qui} !`,`It was ${qui}!`),L(`Tout le monde dansait sur : ${T.ts}. L'imposteur avait : ${T.tx}.`,`Everyone was dancing to: ${T.ts}. The impostor had: ${T.tx}.`)+(dedans?L(` Toi, tu entendais : ${T.imp===moi?T.tx:T.ts}.`,` You were hearing: ${T.imp===moi?T.tx:T.ts}.`):'')]}[m];
  $('titre').textContent=t[0];$('aide').textContent=!dedans&&m!=='rev'?kit?L('Tu es arrivé après le lancement. L\'organisateur doit arrêter et relancer pour t\'ajouter.','You joined after the start. The host must stop and restart to add you.'):L('Tu es arrivé en cours de manche : tu joues à la prochaine.','You joined mid-round: you play in the next one.'):t[1];
- $('temps').hidden=m==='rev'&&!kit;$('role').hidden=!dedans||!(m==='prep'||m==='danse');$('reveler').hidden=!hote||!!kit||m!=='vote';$('suivante').hidden=!hote||!!kit||m!=='rev';$('ausalon').hidden=!hote||!kit&&m!=='rev';$('ausalon').textContent=kit?L('Arrêter la partie','Stop the game'):L('Retour au salon','Back to the lobby')}
+ $('temps').hidden=m==='rev'&&!kit;$('role').hidden=!dedans||!(m==='prep'||m==='danse');$('reveler').hidden=!hote||m==='rev';$('reveler').textContent=m==='vote'?L('Révéler maintenant','Reveal now'):L('Arrêter la manche et révéler','End the round and reveal');$('suivante').hidden=!hote||m!=='rev';$('ausalon').hidden=!hote||!kit&&m!=='rev';$('ausalon').textContent=kit?L('Arrêter la partie','Stop the game'):L('Retour au salon','Back to the lobby')}
 function montrer(){$('role').textContent=!tour.prevenu?L('À toi de deviner si tu es l\'imposteur','It is up to you to guess if you are the impostor'):tour.imp===moi?L('Tu es l\'imposteur : imite les autres','You are the impostor: copy the others'):L('Tu as la même musique que les autres','You have the same music as the others')}
 function lacher(){tenu=false;$('role').textContent=L('Maintiens pour voir ton rôle','Hold to see your role')}
 $('role').onpointerdown=()=>{tenu=true;montrer()};for(const e of['pointerup','pointercancel','pointerleave','blur'])$('role').addEventListener(e,lacher);
